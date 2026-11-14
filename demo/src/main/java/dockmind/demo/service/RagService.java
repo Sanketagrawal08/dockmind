@@ -12,8 +12,6 @@ import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
 import org.springframework.stereotype.Service;
-import reactor.core.publisher.Flux;
-
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -48,13 +46,22 @@ public class RagService {
 
     }
 
-    private String buildContextString(List<Document> similarDocuments) {
-        return similarDocuments.stream().map(doc -> {
-            String fileName = (String) doc.getMetadata().getOrDefault("fileName", "Unknown File");
-            Object page = doc.getMetadata().getOrDefault("pageNumber", "N/A");
-            return String.format("[Source: %s | Page: %s]\n%s", fileName, page, doc.getText());
-        }).collect(Collectors.joining("\n\n---\n\n"));
+
+    private String buildContextString(List<Document> documents) {
+
+        StringBuilder context = new StringBuilder();
+
+        for (Document doc : documents) {
+            context.append("Source: ")
+                    .append(doc.getMetadata().get("fileName"))
+                    .append("\n")
+                    .append(doc.getText())
+                    .append("\n\n");
+        }
+
+        return context.toString();
     }
+
     private String buildPrompt(String question , String contextText) {
         if (contextText != null && !contextText.isBlank()) {
             return String.format("""
@@ -79,29 +86,12 @@ public class RagService {
         }
     }
 
-    public Flux<String> streamQuestionAnswer(ChatRequestDto requestDto) {
-        List<Document> relevantDocuments = retriveRelevantDocuments(
-                requestDto.getQuestion(),
-                requestDto.getDocumentId(),
-                requestDto.getTopK(),
-                requestDto.getMinSimilarity()
-        );
-        String contextText = buildContextString(relevantDocuments);
-        String userPrompt = buildPrompt(requestDto.getQuestion(), contextText);
-        return chatClient.prompt()
-                .user(userPrompt)
-                .stream().content();
-    }
-
-
 
     public SearchResultDto searchSimilarChunk(SearchRequestDto searchRequestDto){
 
         List<Document> matchedDocs = retriveRelevantDocuments(
                 searchRequestDto.getQuery(),
-                searchRequestDto.getDocumentId(),
-                searchRequestDto.getTopK(),
-                searchRequestDto.getSimilaritySearch()
+                searchRequestDto.getDocumentId()
         );
 
         List<CitationDto> citations = new ArrayList<>();
@@ -111,43 +101,28 @@ public class RagService {
             citations.add(citation);
         }
 
-        return SearchResultDto.builder()
-                .query(searchRequestDto.getQuery())
-                .totalMatches(citations.size())
-                .matches(citations)
-                .build();
+        return List<CitationDto>;
     }
 
     private CitationDto mapToCitation(Document document) {
 
         Map<String, Object> meta = document.getMetadata();
-        UUID docId = null;
-        docId = UUID.fromString(meta.get("documentId").toString());
 
-        Integer chunkIndex = null;
-        if (meta.get("chunkIndex") instanceof Number n) {
-            chunkIndex = n.intValue();
-        }
-
-        Integer pageNumber = null;
-        if (meta.get("pageNumber") instanceof Number n) {
-            pageNumber = n.intValue();
-        } else if (meta.get("page_number") instanceof Number n) {
-            pageNumber = n.intValue();
-        }
-
-        Double score = null;
-        if (meta.get("distance") instanceof Number n) {
-            score = 1.0 - n.doubleValue();
-        }
-        return CitationDto.builder().documentId(docId).fileName((String) meta.getOrDefault("fileName", "Unknown")).chunkIndex(chunkIndex).pageNumber(pageNumber).snippet(document.getText()).similarityScore(score).metadata(meta).build();
+        return CitationDto.builder()
+                .documentId(UUID.fromString(meta.get("documentId").toString()))
+                .fileName((String) meta.get("fileName"))
+                .chunkIndex((Integer) meta.get("chunkIndex"))
+                .pageNumber((Integer) meta.get("pageNumber"))
+                .snippet(document.getText())
+                .similarityScore(1.0 - (Double) meta.get("distance"))
+                .build();
     }
 
 
-    private List<Document> retriveRelevantDocuments(String query, UUID documentId, Integer topK, Double similaritySearch) {
+    private List<Document> retriveRelevantDocuments(String query, UUID documentId) {
 
-        int effectiveTopK = appProperties.getRag().getTopK();
-        double effectiveSimilarity=  appProperties.getRag().getSimilarityThreshold();
+        int effectiveTopK = 5;
+        double effectiveSimilarity=  0.75;
 
         //searchrequestbuilder
         SearchRequest.Builder searchRequestBuilder = SearchRequest.builder().
@@ -165,10 +140,8 @@ public class RagService {
 
         try {
             List<Document> documents = vectorStore.similaritySearch(searchRequestBuilder.build());
-            log.info("Retrieved {} chunks for query: '{}' (scoped docId: {})", documents.size(), query, documentId);
             return documents;
         } catch (Exception e) {
-            log.error("Similarity search failed for query: '{}'", query, e);
             return Collections.emptyList();
         }
 

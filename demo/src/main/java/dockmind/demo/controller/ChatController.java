@@ -9,17 +9,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-
-import reactor.core.publisher.Flux;
-
 import java.time.LocalDateTime;
+import java.util.HashMap;
 
 @RestController
 @RequestMapping("/api/v1/chat")
-@Tag(
-        name = "Chat Management",
-        description = "All chat related apis goes here."
-)
 @RequiredArgsConstructor
 public class ChatController {
 
@@ -45,13 +39,6 @@ public class ChatController {
 
     }
 
-    @PostMapping("/stream")
-    @Operation(summary = "Stream real-time Q&A answer tokens via Server-Sent Events (SSE)")
-    public Flux<String> streamQuestion(
-            @Valid @RequestBody ChatRequestDto requestDto
-    ){
-        return ragService.streamQuestionAnswer(requestDto);
-    }
 
 
     @PostMapping("/search/similarity")

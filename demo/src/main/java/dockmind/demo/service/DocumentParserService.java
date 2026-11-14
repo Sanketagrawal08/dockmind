@@ -35,14 +35,20 @@ public class DocumentParserService {
                 }
             };
 
-            if (fileName.toLowerCase().endsWith(".pdf")
-                    || contentType.contains("pdf")) {
+            if (fileName.toLowerCase().endsWith(".pdf")) {
 
-                return parsePdf(resource);
+                PdfDocumentReaderConfig config =
+                        PdfDocumentReaderConfig.builder()
+                                .withPageBottomMargin(0)
+                                .withPageTopMargin(0)
+                                .build();
 
+                PagePdfDocumentReader reader =
+                        new PagePdfDocumentReader(resource, config);
+
+                return reader.read(resource);
             } else {
-
-                return parseGenericFile(resource);
+                return new TikaDocumentReader(resource).read();
             }
 
         } catch (IOException e) {
@@ -59,25 +65,6 @@ public class DocumentParserService {
         }
     }
 
-    private List<Document> parsePdf(Resource resource) {
 
-        PdfDocumentReaderConfig config =
-                PdfDocumentReaderConfig.builder()
-                        .withPageBottomMargin(0)
-                        .withPageTopMargin(0)
-                        .build();
 
-        PagePdfDocumentReader reader =
-                new PagePdfDocumentReader(resource, config);
-
-        return reader.read();
-    }
-
-    private List<Document> parseGenericFile(Resource resource) {
-
-        TikaDocumentReader reader =
-                new TikaDocumentReader(resource);
-
-        return reader.read();
-    }
 }

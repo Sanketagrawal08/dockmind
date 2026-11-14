@@ -36,8 +36,8 @@ public class DocumentMetaDataService {
 
     public DocumentResponseDto uploadAndProcess(MultipartFile file) {
 
-        String fileName = file.getOriginalFilename() != null ? file.getOriginalFilename() : "document";
-        String contentType = file.getContentType() != null ? file.getContentType() : "application/octat-stream";
+        String fileName = file.getOriginalFilename();
+        String contentType = file.getContentType();
 
         DocumentMetadata documentMetadata =
                 DocumentMetadata.builder()
@@ -49,6 +49,7 @@ public class DocumentMetaDataService {
 
 
         DocumentMetadata savedDocumentMetadata =  documentMetaDataRepo.save(documentMetadata);
+
         //now parse the file
         List<Document> parsedDocs = parserService.parse(file);
 

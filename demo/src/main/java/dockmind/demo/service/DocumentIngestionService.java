@@ -23,8 +23,6 @@ public class DocumentIngestionService {
 
     private final VectorStore vectorStore;
     private final DocumentMetaDataRepo documentMetaDataRepo;
-    private final AppProperties appProperties;
-
 
 
     // list of document jo parse hoke aayenge unko chunks me convert krengi and mapping kregi ki konsa chunk kis documentko belong karta he
@@ -36,14 +34,15 @@ public class DocumentIngestionService {
 
             //tokentextsplitter -> splits text into chunks based on token count (text chunking1)
             TokenTextSplitter tokenTextSplitter= TokenTextSplitter.builder()
-                    .withChunkSize(appProperties.getRag().getChunkSize())
-                    .withMinChunkSizeChars(appProperties.getRag().getMinChunkSizeChars())
-                    .withMinChunkLengthToEmbed(appProperties.getRag().getMinChunkLengthToEmbed())
-                    .withMaxNumChunks(appProperties.getRag().getMaxNumChunks())
-                    .withKeepSeparator(true)
+                    .withChunkSize(600)
+                    .withMinChunkSizeChars(350)
+                    .withMinChunkLengthToEmbed(5)
+                    .withMaxNumChunks(1000)
+                    .withChunkOverlap(100)
                     .build();
 
             List<Document> chunks = tokenTextSplitter.apply(parsedDocs);
+
             if(chunks.isEmpty()){
                 savedDocumentMetadata.setStatus(DocumentStatus.FAILED);
                 savedDocumentMetadata.setErrorMessage("Document appears to be empty or unscannable");
@@ -52,29 +51,26 @@ public class DocumentIngestionService {
             }
 
 
-            // metadata enrichment on each chunks
+            // metadata enrichment on each chunks // things we want to store in pgvector
             List<Document> enrichedChunk = new ArrayList<>();
+
             for (int i = 0;i < chunks.size();i++) {
+
                 Document chunk = chunks.get(i);
-                Map<String , Object> enrichedMetadata = new HashMap<>(chunk.getMetadata());
-                enrichedMetadata.put("documentId", savedDocumentMetadata.getId().toString());
-                enrichedMetadata.put("fileName", savedDocumentMetadata.getFilename());
-                enrichedMetadata.put("contentType", savedDocumentMetadata.getContentType());
-                enrichedMetadata.put("chunkIndex", i);
+
+                Map<String , Object> metadata = new HashMap<>(chunk.getMetadata());
+
+                metadata.put("documentId", savedDocumentMetadata.getId().toString());
+                metadata.put("fileName", savedDocumentMetadata.getFilename());
+                metadata.put("chunkIndex", i);
+
                 Object pageNumber = chunk.getMetadata().get("page_number");
-                if (pageNumber == null) {
-                    pageNumber = chunk.getMetadata().get("pageNumber");
+                metadata.put("pageNumber", pageNumber);
 
-                }
-
-                if (pageNumber != null) {
-                    enrichedMetadata.put("pageNumber", pageNumber);
-                }
-                Document enrichedDoc = new Document(chunk.getText(), enrichedMetadata);
+                Document enrichedDoc = new Document(chunk.getText(), metadata);
                 enrichedChunk.add(enrichedDoc);
 
                // 3. write chunks and embedding to pg vector
-                log.info("Writing {} vector chunks to PgVectorStore for document: {}", enrichedChunk.size(), savedDocumentMetadata.getFilename());
                 vectorStore.add(enrichedChunk);
 
                 //4. update doc status;
@@ -82,21 +78,16 @@ public class DocumentIngestionService {
                 savedDocumentMetadata.setTotalChunks(enrichedChunk.size());
                 savedDocumentMetadata.setErrorMessage(null);
                 documentMetaDataRepo.save(savedDocumentMetadata);
-                log.info("Successfully indexed document [id={}, name={}, chunks={}]", savedDocumentMetadata.getId(), savedDocumentMetadata.getFilename(), enrichedChunk.size());
 
                 return enrichedChunk.size();
             }
 
-        }catch (Exception ex){
-                log.error("Failed to ingest document into vector store: {}", savedDocumentMetadata.getFilename(), ex);
-                savedDocumentMetadata.setStatus(DocumentStatus.FAILED);
-                savedDocumentMetadata.setErrorMessage(ex.getMessage());
-                documentMetaDataRepo.save(savedDocumentMetadata);
-                throw new DocumentProcessingException("Failed to index document: " + ex.getMessage(), ex);
-            }
-
-
-
+        }catch (Exception ex) {
+            savedDocumentMetadata.setStatus(DocumentStatus.FAILED);
+            savedDocumentMetadata.setErrorMessage(ex.getMessage());
+            documentMetaDataRepo.save(savedDocumentMetadata);
+            throw new DocumentProcessingException("Failed to index document: " + ex.getMessage(), ex);
+        }
         return 1;
     }
 }

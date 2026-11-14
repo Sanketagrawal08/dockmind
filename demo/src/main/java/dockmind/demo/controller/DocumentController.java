@@ -26,9 +26,10 @@ public class DocumentController {
     private final  DocumentMetaDataService documentService;
 
             @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-            @Operation(summary = "upload files")
             public ResponseEntity<String> uploadDocument(@RequestParam("file") MultipartFile file){
+
                 DocumentResponseDto documentResponseDto = this.documentService.uploadAndProcess(file);
+
                 return ResponseEntity.status(HttpStatus.CREATED)
                         .body(ApiResponse.<DocumentResponseDto>builder()
                                 .success(true)
