@@ -6,7 +6,7 @@ import dockmind.demo.entity.DocumentStatus;
 import dockmind.demo.entity.User;
 import dockmind.demo.exception.ResourceNotFound;
 import dockmind.demo.repository.DocumentMetaDataRepo;
-import jakarta.transaction.Transactional;
+
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,6 +20,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Function;
+import org.modelmapper.ModelMapper;
+import org.springframework.transaction.annotation.Transactional;
 
 @RequiredArgsConstructor
 @Service
@@ -78,7 +80,8 @@ public class DocumentMetaDataService {
         return responseDtos;
 
     }
-    public List<DocumentResponseDto> getAllDocuments() {
+
+   /* public List<DocumentResponseDto> getAllDocuments() {
         List<DocumentMetadata> allDocuments = documentMetaDataRepo.findAll();
         return allDocuments.stream()
                 .map((Function<? super DocumentMetadata, ?>) documentMetadata -> modelMapper.map(documentMetadata, DocumentMetadata.class))
@@ -112,7 +115,7 @@ public class DocumentMetaDataService {
 
         } catch (Exception e) {
             logger.warn("cloud not delete vectors from vector store directly: {}", e.getMessage());
-        }
+        }*/
 
     }
-}
+

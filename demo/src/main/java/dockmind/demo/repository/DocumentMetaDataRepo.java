@@ -11,12 +11,12 @@ import java.util.UUID;
 
 public interface DocumentMetaDataRepo extends JpaRepository<DocumentMetadata , UUID> {
 
-    List<DocumentMetadata> findByStatus(DocumentStatus status);
+    /*List<DocumentMetadata> findByStatus(DocumentStatus status);
 
     List<DocumentMetadata> findAllByOrderByCreatedAtDesc();
 
 
     List<DocumentMetadata> findByUserOrderByCreatedAtDesc(User user);
 
-    Optional<DocumentMetadata> findByIdAndUser(UUID id, User user);
+    Optional<DocumentMetadata> findByIdAndUser(UUID id, User user);*/
 }

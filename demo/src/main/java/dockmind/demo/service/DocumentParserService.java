@@ -46,9 +46,9 @@ public class DocumentParserService {
                 PagePdfDocumentReader reader =
                         new PagePdfDocumentReader(resource, config);
 
-                return reader.read(resource);
+                return reader.get();
             } else {
-                return new TikaDocumentReader(resource).read();
+                return new TikaDocumentReader(resource).get();
             }
 
         } catch (IOException e) {
